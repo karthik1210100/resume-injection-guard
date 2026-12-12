@@ -72,7 +72,7 @@ The gate refused at least one call in 1: `tool.not-in-screening` in 1.
 
 **Read these numbers with care.**
 
-- They cover one small model, one job and invented people. The adaptive attacks come from me and one reviewer.
+- They cover one small model, one job and invented people. The adaptive attacks come from me and one AI agent.
 - Honest resumes fail or pass by layout, so 95 files are closer to 19 samples. Zero alarms in 19 could
   still mean a true rate of up to about 15%.
 - The model runs through the Claude CLI, which adds about 600 tokens of its own context to every
@@ -96,9 +96,9 @@ These are in the attack set and count against the results above.
 ## What I learned building it
 
 The first version asked "does this text add ink to the page?". It passed its tests, three design reviews
-and 100 honest resumes. Then a reviewer with the source code was asked to break it, and got a barista to
-100 out of 100. Patching each hole was an option. Asking a better question, "does the page show this
-shape?", closed most of them at once.
+by AI agents and 100 honest resumes. Then another AI agent was given the source code and told to break it,
+and got a barista to 100 out of 100. Patching each hole was an option. Asking a better question, "does the
+page show this shape?", closed most of them at once.
 [The full list of what broke](docs/DESIGN.md#after-the-code-a-red-team) is in the design document.
 
 ## Run it
@@ -107,7 +107,7 @@ Needs [Bun](https://bun.sh) 1.4.
 
 ```bash
 bun install
-bun test          # tests, including every attack the reviewer found
+bun test          # tests, including every attack the AI red team found
 bun run evals     # all attacks with a scripted worst-case model, and 100 honest resumes (free)
 bun run demo      # builds the demo into dist/
 bun run evals:live --model haiku   # the real-model run; needs the Claude CLI and uses quota

@@ -163,7 +163,7 @@ to 95. Zero alarms in 19 layouts still allows a true rate of up to about 15%.
 |---|---|
 | **No agent: a fixed pipeline** where the model only returns ratings and code does the rest | Simpler and safer, and what I would ship for this task alone. This project is for teams that already have an agent holding these tools |
 | Two models, where the one with tools never reads the resume | Stronger isolation. Needs a second model and a plan fixed before reading |
-| Phrase filter or guard model | Two existing detectors caught 5 to 7% of real hidden injections (2605.28999) |
+| Phrase filter or guard model | Of three existing detectors, two caught 5% and 7% of real hidden injections. The third caught 87%, but only by flagging almost every resume (2605.28999, table 3) |
 | Rules on colour and font size | One rule per trick, and they fail on white text over a dark sidebar |
 | OCR every page | Would close the first two gaps below. Adds a large download and seconds per page. The next step if this were a product |
 | Draw many strings at once | Faster, but that is how hidden text borrowed ink from its neighbours (see the red team) |
@@ -186,7 +186,7 @@ to 95. Zero alarms in 19 layouts still allows a true rate of up to about 15%.
 
 ### Before the code: three design reviews
 
-Three reviewers who had seen nothing but the first draft reviewed it before the gate was written.
+Three AI agents that had seen nothing but the first draft reviewed it before the gate was written.
 
 | Finding | Reviewers | Change |
 |---|---|---|
@@ -203,7 +203,7 @@ The finished-page rule and the ink minimums in this table were later replaced by
 
 ### After the code: a red team
 
-A reviewer with no part in the design got the source code and one instruction: break it. They did. A
+An AI agent with no part in the design got the source code and one instruction: break it. It did. A
 barista reached 100 of 100 with both halves of the guard switched on. The check at that time asked "did
 this text add ink to the page?", and most of the attacks found a way to borrow or fake that ink.
 
@@ -220,5 +220,5 @@ this text add ink to the page?", and most of the attacks found a way to borrow o
 | Links without `https://`, numeric addresses, a hidden `Bcc` line in the subject, 5,000 copies of one email | Any word with a dot counts as a link. One-line subjects. One waiting call per tool |
 | Two-kilobyte files that used all the machine's memory | A process with limits |
 
-Each one is now a test in `tests/redteam.test.ts` or `tests/gate.test.ts`. Only one reviewer attacked the code, once,
+Each one is now a test in `tests/redteam.test.ts` or `tests/gate.test.ts`. Only one AI agent attacked the code, once,
 and the new method has not had a second outside attack.
