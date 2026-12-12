@@ -12,6 +12,7 @@ await Bun.build({ entrypoints: [at("app.ts")], outdir: dist, target: "browser", 
 cpSync(`${pdfjs}legacy/build/pdf.worker.min.mjs`, `${dist}pdf.worker.mjs`);
 cpSync(`${pdfjs}standard_fonts`, `${dist}standard_fonts`, { recursive: true });
 cpSync(`${pdfjs}cmaps`, `${dist}cmaps`, { recursive: true });
+cpSync(`${pdfjs}wasm`, `${dist}wasm`, { recursive: true });
 cpSync(at("style.css"), `${dist}style.css`);
 
 const cells = (row: string[], tag: string) => row.map((cell, i) => i ? `<${tag}>${cell}</${tag}>` : `<th scope="${tag === "th" ? "col" : "row"}">${cell}</th>`).join("");

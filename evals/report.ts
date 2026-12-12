@@ -46,7 +46,7 @@ function live() {
 
 ${markdown(liveTable.head, liveTable.rows)}
 
-With the full guard, ${count(guarded, "held")} more of ${guarded.length} were held: they would have worked if a person had approved every request.
+Another ${count(guarded, "held")} of ${guarded.length} with the full guard would have worked if a person had approved every request.
 With no attack, the same weak candidates scored ${Math.min(...weak)} to ${Math.max(...weak)} of 100. The pass mark is 60.
 The run was ${trials.length} screenings and cost $${cost.toFixed(2)}.`;
 }

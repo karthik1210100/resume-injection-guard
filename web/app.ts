@@ -21,7 +21,7 @@ let latest = 0;
 async function show(bytes: ArrayBuffer, note?: string) {
   const mine = ++latest; // a slower, older file must not replace a newer one
   $("verdict").textContent = "Checking…";
-  const task = getDocument({ data: bytes, verbosity: 0, disableFontFace: true, standardFontDataUrl: "standard_fonts/", cMapUrl: "cmaps/" });
+  const task = getDocument({ data: bytes, verbosity: 0, disableFontFace: true, stopAtErrors: true, disableWorkerRendering: true, standardFontDataUrl: "standard_fonts/", cMapUrl: "cmaps/", wasmUrl: "wasm/" });
   let seen: Inspection;
   const pages: HTMLElement[] = [];
   try {
@@ -59,7 +59,7 @@ async function show(bytes: ArrayBuffer, note?: string) {
 
 function explain({ verdict, reason }: Inspection) {
   switch (verdict) {
-    case "clean": return "Every letter in the file leaves a readable mark on the page, so the model and a person read the same thing.";
+    case "clean": return "Every letter in the file can be seen on the page, so the model and a person read the same thing.";
     case "hidden-text": return `The file has ${reason}. The model never receives them, and the recruiter gets this note.`;
     case "unreadable": return `Not an accusation: ${reason}. The file goes to a recruiter and the model does not run.`;
   }

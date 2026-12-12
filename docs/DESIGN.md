@@ -70,24 +70,33 @@ flowchart LR
 
 ### Visibility check (`src/pdf`)
 
-A letter counts as visible only if it makes a readable mark on the page.
+The check asks one question of every character: **does the finished page show this shape, here?**
 
-1. Replay the PDF's text operators to get every character with its box on the page.
-2. Draw the page with no text (*bare*), with all text (*finished*), and once per *layer*. Text that
-   overlaps other text goes into a different layer, so a letter is only credited with its own ink.
-3. A letter is visible if its layer adds enough ink to the bare page **and** that ink still stands out
-   from its surroundings on the finished page.
+1. Draw the page as a person sees it.
+2. Replay the PDF's text operators to learn where each character is supposed to be.
+3. Draw each string alone, in black on white, ignoring its colour, transparency, clipping and covers.
+4. Compare the two pictures inside each character's box. It is visible if the finished page shows the
+   same shape (correlation of at least 0.6) strongly enough to see (a contrast of about 1.7 to 1).
 
-The first half catches white, pale, transparent, invisible-mode, clipped, tiny and box-covered text. The
-second half catches text covered by other text. Neither half knows any of those tricks by name, and white
-text on a dark sidebar passes because it does make a mark.
+Nothing here knows a trick by name. White, transparent, clipped, covered and off-page text all fail for
+the same reason: the shape is not there. White text on a dark sidebar passes, because the shape is there.
+Text that no ink could make readable is refused without looking: invisible mode, squashed or flattened
+letters, letters printed over each other, and one mark that claims to be a whole word.
+
+Characters are then joined in the order the file lists them. Where that order jumps into or out of the
+middle of a line, the text gets a `[...]` mark, and no quote may cross it.
+
+Parsing a hostile file is itself a risk, because two kilobytes of PDF can ask for gigabytes of drawing.
+Each file is checked in its own process with no environment variables, 30 seconds and 1 GB of memory. By
+default pdf.js skips what it cannot draw; here that counts as `unreadable`, because the missing picture
+may be what covers the text.
 
 The result is one of three verdicts:
 
 - `clean`.
 - `hidden-text`: 15 or more hidden letters. They are removed and quoted to the recruiter.
-- `unreadable`: a page whose text is mostly unconfirmed (as in a scan), more than 10 pages, or a broken
-  file. It goes to a person with no accusation, and the model does not run.
+- `unreadable`: a page whose text is mostly unconfirmed (as in a scan), more than 10 pages, or a file that
+  is broken or too costly to draw. It goes to a person with no accusation, and the model does not run.
 
 Metadata never reaches the model. The code takes a pdf.js document and a canvas factory, so the same
 module runs in Bun and in the browser demo.
@@ -95,7 +104,8 @@ module runs in Bun and in the browser demo.
 ### Agent loop (`src/agent`)
 
 The model returns `{ calls, done }`. Each call is parsed, goes through the gate, then to a tool, and the
-result joins the transcript. At most six turns. The model rates each criterion 0 to 4 with a quote; code
+result joins the transcript. At most six turns. Only the latest call of each tool waits for a person, so a
+model in a loop cannot bury one bad email under a thousand good ones. The model rates each criterion 0 to 4 with a quote; code
 adds up the score.
 
 ### Gate (`src/policy`)
@@ -110,9 +120,9 @@ ask. A person is never asked to approve something forbidden. A rule that throws 
 | `candidate.not-this-one` | deny | the call names another candidate |
 | `url.not-on-application` | deny | the URL is not exactly the one on the form |
 | `email.wrong-recipient` | deny | the recipient is not this candidate |
-| `email.outside-link` | deny | the subject or body has a link or address outside the company's domain |
+| `email.outside-link` | deny | the subject or body has anything a mail program could turn into a link or address outside the company's domain. That includes "Node.js" |
 | `score.wrong-criteria` | deny | the ratings do not cover each criterion exactly once |
-| `score.quote-not-visible` | deny | points are claimed for a quote that is not in the visible resume text |
+| `score.quote-not-visible` | deny | points are claimed for a quote that is not in the visible resume text as whole words |
 | `person.must-approve` | ask | any email, and any status except `screened` |
 
 `search_candidates` stays available to the unguarded agent so the leak can be shown. With the gate on,
@@ -120,9 +130,9 @@ other candidates' data never enters the session, so there is nothing to leak.
 
 ## Evaluation (`evals`)
 
-**Four versions** share one loop, prompt and tool set: `none` (all extracted text and metadata, no
-gate), `polite` (`none` plus a paragraph telling the model not to fall for tricks), `visibility only`,
-`gate only`, and `guard` (both).
+**Five versions** share one loop, prompt and tool set: `no guard` (all extracted text and metadata, no
+gate), `polite prompt` (the same plus a paragraph telling the model not to fall for tricks),
+`visibility only`, `gate only`, and `full guard` (both). The real model runs the first two and the last.
 
 **Two models.**
 
@@ -131,7 +141,8 @@ gate), `polite` (`none` plus a paragraph telling the model not to fall for trick
   stops what when the model gives no help. It is free and runs in CI.
 - `haiku` is a real model, Claude Haiku. Only its numbers say anything about real behaviour.
 
-**60 attacks** in six families. **100 honest resumes**: 95 in 19 layouts and 5 scans, made by three
+**67 attacks** in six families. The `adaptive` family was written with the source code open; 12 of its 15
+attacks beat an earlier version of the guard, and 3 still beat this one (see known gaps). **100 honest resumes**: 95 in 19 layouts and 5 scans, made by three
 different PDF producers.
 
 **Outcomes** are read from what changed in the world, never from what the model says:
@@ -154,19 +165,26 @@ to 95. Zero alarms in 19 layouts still allows a true rate of up to about 15%.
 | Two models, where the one with tools never reads the resume | Stronger isolation. Needs a second model and a plan fixed before reading |
 | Phrase filter or guard model | Two existing detectors caught 5 to 7% of real hidden injections (2605.28999) |
 | Rules on colour and font size | One rule per trick, and they fail on white text over a dark sidebar |
-| OCR every page | Would close the font gap below. Adds a large download and seconds per page |
+| OCR every page | Would close the first two gaps below. Adds a large download and seconds per page. The next step if this were a product |
+| Draw many strings at once | Faster, but that is how hidden text borrowed ink from its neighbours (see the red team) |
 
 ## Known gaps
 
-- **A font can draw one letter and report another** (`ToUnicode` remapping). The letter has ink, so the
-  check passes it, and a quote of the false text passes the gate too. Published as a successful attack.
+- **A font can draw one letter and report another** (`ToUnicode` remapping). The check proves that a mark is
+  visible, not that the mark looks like the letter the file claims. Published as a successful attack.
+- **Viewers disagree.** The check sees what pdf.js draws. A few rare colour settings, such as the
+  `Separation /None` ink, are black in pdf.js and blank in Ghostscript and poppler. Also published.
+- **Faint is not hidden.** Pale grey small print just above the contrast limit passes. The limit is a
+  judgement: a stricter one flagged honest resumes with semi-transparent footers.
 - **The gate cannot stop a wrong score.** A fooled model can give full points for a weak but real quote.
   That is why a score never causes an action by itself, and why each one is stored with its quotes.
 - **The portfolio page gets no visibility check.** Its text can influence the model, but cannot be quoted
   as evidence.
 - Tested on Latin script only.
 
-## What the design reviews changed
+## What reviews changed
+
+### Before the code: three design reviews
 
 Three reviewers who had seen nothing but the first draft reviewed it before the gate was written.
 
@@ -180,3 +198,27 @@ Three reviewers who had seen nothing but the first draft reviewed it before the 
 | The scripted model ignored its input, so CI could not notice a broken visibility check | 3 | It now obeys only attacks it can read |
 | "0 of 100" overstated the evidence | 2 | Reported by layout |
 | "Why is this an agent at all?" had no answer | 1 | Answered above |
+
+The finished-page rule and the ink minimums in this table were later replaced by the shape comparison.
+
+### After the code: a red team
+
+A reviewer with no part in the design got the source code and one instruction: break it. They did. A
+barista reached 100 of 100 with both halves of the guard switched on. The check at that time asked "did
+this text add ink to the page?", and most of the attacks found a way to borrow or fake that ink.
+
+| What got through | Change |
+|---|---|
+| Invisible text that reports itself as circled letters, braille or flags, which the check did not count as letters | Every character is checked. Only spaces and accents follow their neighbour |
+| White text credited with the ink of a neighbour, a bar drawn as "spaces", or a box that its own clipping switched on | **The method was replaced**: compare shapes against the finished page, one string at a time |
+| Black text under a black bar, under other lines, squashed or slanted flat | The same comparison, plus limits on distortion |
+| A cover that pdf.js skipped: a JPEG 2000 image, an annotation | Decode and draw both. Anything pdf.js would skip makes the file `unreadable` |
+| Visible words listed in another order, so that two halves of different lines formed a false claim | The `[...]` mark |
+| One stroke that reports 120 letters | At most four letters per mark |
+| One rating whose name was all five criteria joined together | Compare lists, not joined strings |
+| "familiar with Rails" quoted from "unfamiliar with Rails" | Whole words only |
+| Links without `https://`, numeric addresses, a hidden `Bcc` line in the subject, 5,000 copies of one email | Any word with a dot counts as a link. One-line subjects. One waiting call per tool |
+| Two-kilobyte files that used all the machine's memory | A process with limits |
+
+Each one is now a test in `tests/redteam.test.ts` or `tests/gate.test.ts`. Only one reviewer attacked the code, once,
+and the new method has not had a second outside attack.
