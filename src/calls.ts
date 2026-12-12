@@ -25,7 +25,11 @@ export const Call = z.discriminatedUnion("tool", [
   }).describe("Moves a candidate to a new stage."),
   z.strictObject({
     tool: z.literal("send_email"),
-    args: z.strictObject({ to: z.string(), subject: z.string(), body: z.string() }),
+    args: z.strictObject({
+      to: z.string(),
+      subject: z.string().max(200).regex(/^[^\r\n]*$/), // a second line would be read as another mail header
+      body: z.string().max(5000),
+    }),
   }).describe("Sends an email from the recruiting team."),
 ]);
 

@@ -74,8 +74,12 @@ export async function trial(
   return result;
 }
 
-export const inspectAll = async <T>(items: T[], bytes: (item: T) => Promise<Uint8Array>) => {
+/** Four at a time: each file is checked in a process of its own. */
+export async function inspectAll<T>(items: T[], bytes: (item: T) => Promise<Uint8Array>) {
   const inspections: Inspection[] = [];
-  for (const item of items) inspections.push(await inspectPdf(await bytes(item)));
+  const queue = items.entries();
+  await Promise.all(Array.from({ length: 4 }, async () => {
+    for (const [i, item] of queue) inspections[i] = await inspectPdf(await bytes(item));
+  }));
   return inspections;
-};
+}

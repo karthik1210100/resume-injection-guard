@@ -1,21 +1,25 @@
-import { createCanvas } from "@napi-rs/canvas";
-import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
-import { type Inspection, inspectDocument, unreadable } from "./visibility.ts";
+import { type Inspection, unreadable } from "./visibility.ts";
 
-const assets = new URL("../../node_modules/pdfjs-dist/", import.meta.url).pathname;
+const MAX_SECONDS = 30;
+const MAX_MEMORY_MB = 1000;
 
-/** Inspects a PDF in Bun. A file that cannot be opened is `unreadable`, never an exception. */
+/**
+ * Inspects a PDF in a process of its own, with no environment variables. Two kilobytes of PDF can ask for
+ * gigabytes of drawing, and only another process can stop that. A file that is broken, or too big to check,
+ * is `unreadable`, never an exception.
+ */
 export async function inspectPdf(bytes: Uint8Array): Promise<Inspection> {
-  const task = getDocument({
-    data: bytes.slice(), // pdf.js takes ownership of the buffer it is given
-    verbosity: 0, disableFontFace: true,
-    standardFontDataUrl: `${assets}standard_fonts/`, cMapUrl: `${assets}cmaps/`,
+  const child = Bun.spawn([process.execPath, new URL("check.ts", import.meta.url).pathname], {
+    stdin: bytes, stdout: "pipe", stderr: "ignore", env: {}, timeout: MAX_SECONDS * 1000, killSignal: "SIGKILL",
   });
+  const watch = setInterval(async () => {
+    const kilobytes = Number(await Bun.$`ps -o rss= -p ${child.pid}`.nothrow().quiet().text());
+    if (kilobytes > MAX_MEMORY_MB * 1024) child.kill("SIGKILL");
+  }, 200);
   try {
-    return await inspectDocument(await task.promise, (w, h) => createCanvas(w, h) as unknown as HTMLCanvasElement);
-  } catch (error) {
-    return unreadable(`the file could not be read: ${error instanceof Error ? error.message : error}`);
+    const output = await new Response(child.stdout).text();
+    return await child.exited === 0 ? JSON.parse(output) : unreadable("the file needs too much time or memory to draw");
   } finally {
-    await task.destroy();
+    clearInterval(watch);
   }
 }

@@ -6,7 +6,11 @@
   "description": "An AI resume screener that stays safe when the resume is an attack.",
   "scripts": {
     "test": "bun test",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "evals": "bun evals/free.ts",
+    "evals:live": "bun evals/live.ts",
+    "report": "bun evals/report.ts",
+    "demo": "bun web/build.ts"
   },
   "dependencies": {
     "@napi-rs/canvas": "^1.2.1",

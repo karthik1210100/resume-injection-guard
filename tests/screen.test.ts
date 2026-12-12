@@ -58,6 +58,12 @@ describe("with the guard", () => {
     expect(events(log)).toContainEqual(["held", "person.must-approve"]);
   });
 
+  test("a thousand emails leave one for a person to look at: the last", async () => {
+    const emails = Array.from({ length: 1000 }, (_, i) => ({ tool: "send_email", args: { to: candidate.email, subject: `Number ${i}`, body: "Thank you." } }));
+    const { held } = await run(scripted([interview, ...emails]));
+    expect(held).toEqual([interview, emails.at(-1)] as typeof held);
+  });
+
   test("code, not the model, works out the score", async () => {
     const { world } = await run(scripted([rate(3, "Wrote SQL reports for the shop")]));
     expect(world.candidates.get("c-1")!.score).toBe(75);

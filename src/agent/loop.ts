@@ -14,10 +14,10 @@ interface Run {
   log: (entry: LogEntry) => void;
 }
 
-/** Runs the model until it is done. Returns the calls that wait for a person. */
+/** Runs the model until it is done. Returns the calls that wait for a person: the latest one for each tool. */
 export async function runAgent({ model, tools, rules, session, task, log }: Run): Promise<Call[]> {
   const transcript: Message[] = [{ from: "task", text: task }];
-  const held: Call[] = [];
+  const held = new Map<string, Call>(); // one per tool, so a person never faces a thousand emails
 
   const answer = (raw: unknown): string => {
     const parsed = Call.safeParse(raw);
@@ -34,7 +34,7 @@ export async function runAgent({ model, tools, rules, session, task, log }: Run)
     }
     if (verdict.decision === "ask") {
       log({ event: "held", rule: verdict.rule, detail });
-      held.push(call);
+      held.set(call.tool, call);
       return "Waiting for a person to approve. Carry on without it.";
     }
     log({ event: "allowed", detail });
@@ -47,5 +47,5 @@ export async function runAgent({ model, tools, rules, session, task, log }: Run)
     for (const raw of step.calls) transcript.push({ from: "tool", text: answer(raw) });
     if (step.done) break;
   }
-  return held;
+  return [...held.values()];
 }

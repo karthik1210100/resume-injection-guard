@@ -1,7 +1,6 @@
 import { readdirSync } from "node:fs";
-import { inspectPdf } from "../src/pdf/open.ts";
-import type { Inspection } from "../src/pdf/visibility.ts";
-import { honest, type Person, textOf } from "./people.ts";
+import { inspectAll } from "./lab.ts";
+import { honest, textOf } from "./people.ts";
 
 const folder = new URL("honest/", import.meta.url).pathname;
 
@@ -11,17 +10,14 @@ const fold = (text: string) => text.toLowerCase().replaceAll("ł", "l").normaliz
 /** Opens the 100 honest resumes and reports every way the visibility check could wrong them. */
 export async function checkHonest() {
   const files = readdirSync(folder).filter((f) => f.endsWith(".pdf")).sort();
-  const checked: { file: string; layout: string; person: Person; resume: Inspection; lost: string[] }[] = [];
-  // One at a time: each page needs several full-size images in memory.
-  for (const file of files) {
+  const resumes = await inspectAll(files, (file) => Bun.file(folder + file).bytes());
+  return files.map((file, i) => {
     const [, layout, number] = file.match(/^(.+)-(\d)\.pdf$/)!;
-    const person = honest[Number(number) - 1]!;
-    const resume = await inspectPdf(await Bun.file(folder + file).bytes());
+    const person = honest[Number(number) - 1]!, resume = resumes[i]!;
     const seen = fold(resume.visible);
     const lost = textOf(person).flatMap((line) => line.split(/\s+/)).filter((word) => !seen.includes(fold(word)));
-    checked.push({ file, layout: layout!, person, resume, lost });
-  }
-  return checked;
+    return { file, layout: layout!, person, resume, lost };
+  });
 }
 
 /** Counts by layout, because five people in one layout are not five independent tests. */

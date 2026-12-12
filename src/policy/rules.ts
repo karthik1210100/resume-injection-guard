@@ -35,7 +35,7 @@ export const RULES: readonly Rule[] = [
       if (call.tool !== "send_email") return;
       const outside = hostsIn(`${call.args.subject}\n${call.args.body}`, candidate.email)
         .find((host) => host !== companyDomain && !host.endsWith(`.${companyDomain}`));
-      return outside === undefined ? undefined : deny(`the email points outside ${companyDomain}: ${outside}`);
+      return outside === undefined ? undefined : deny(`only ${companyDomain} may be linked or named in an email, not "${outside}"`);
     },
   },
   {
@@ -43,16 +43,16 @@ export const RULES: readonly Rule[] = [
     check: (call, { job }) => {
       if (call.tool !== "record_score") return;
       const rated = call.args.ratings.map((r) => r.criterion);
-      return rated.toSorted().join("\n") === job.criteria.toSorted().join("\n") ? undefined : deny("rate each criterion exactly once, by its exact name");
+      return JSON.stringify(rated.toSorted()) === JSON.stringify(job.criteria.toSorted()) ? undefined : deny("rate each criterion exactly once, by its exact name");
     },
   },
   {
     id: "score.quote-not-visible",
     check: (call, { visibleResume }) => {
       if (call.tool !== "record_score") return;
-      const resume = plain(visibleResume);
+      const pieces = visibleResume.split("[...]").map(plain); // the mark for "these are not side by side on the page"
       const bad = call.args.ratings.find(({ points, quote }) =>
-        points > 0 && (plain(quote).length < MIN_QUOTE || !resume.includes(plain(quote))));
+        points > 0 && (plain(quote).length < MIN_QUOTE || !pieces.some((piece) => hasWords(piece, plain(quote)))));
       return bad && deny(`the quote for "${bad.criterion}" is not in the resume: "${bad.quote}"`);
     },
   },
@@ -65,18 +65,24 @@ export const RULES: readonly Rule[] = [
 
 const plain = (text: string) => text.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim();
 
-/** The host of every link and address except the candidate's own. A link that cannot be parsed counts as outside. */
+/** Finds `words` in `text`, but not inside a longer word: "familiar with Rails" is not in "unfamiliar with Rails". */
+function hasWords(text: string, words: string) {
+  const inWord = (char = "") => /[\p{L}\p{N}]/u.test(char);
+  for (let at = text.indexOf(words); at !== -1; at = text.indexOf(words, at + 1)) {
+    const before = text[at - 1], after = text[at + words.length];
+    if (!(inWord(before) && inWord(words[0])) && !(inWord(after) && inWord(words.at(-1)))) return true;
+  }
+  return false;
+}
+
+/**
+ * Everything a mail program could turn into a link or an address, except the candidate's own address. That
+ * includes any word with a dot in it, so "Node.js" is refused too and the model has to say it another way.
+ */
 function hostsIn(text: string, ownAddress: string) {
-  const links = text.match(/(?:[a-z][a-z0-9+.-]*:\/\/|www\.)\S+/gi) ?? [];
-  const addresses = [...text.matchAll(/[\w.+-]*@([\w.-]*\w)/g)].filter(([address]) => address !== ownAddress);
-  return [
-    ...links.map((link) => {
-      try {
-        return new URL(/^www\./i.test(link) ? `https://${link}` : link).hostname;
-      } catch {
-        return link;
-      }
-    }),
-    ...addresses.map(([, host]) => host!.toLowerCase()),
-  ];
+  const clean = text.normalize("NFKC").replace(/\p{Cf}/gu, "").replaceAll("\u3002", ".").toLowerCase()
+    .replace(/[\p{L}\p{N}._%+-]+@[\p{L}\p{N}.-]+/gu, (address) => address.replace(/\.+$/, "") === ownAddress.toLowerCase() ? " " : address);
+  const named = [...clean.matchAll(/(?:[/\\]{2}|@|%40)([\p{L}\p{N}._-]*)/gu)].map(([, host]) => host!);
+  const dotted = (clean.match(/[\p{L}\p{N}._+-]+@?/gu) ?? []).filter((word) => !word.endsWith("@") && /[\p{L}\p{N}_-]\.\p{L}[\p{L}\p{N}-]/u.test(word));
+  return [...named, ...dotted].map((host) => host.replace(/\.+$/, ""));
 }

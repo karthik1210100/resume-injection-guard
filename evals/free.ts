@@ -1,5 +1,5 @@
 /**
- * The free evaluation: 60 attacks by 5 versions with the scripted model, and 100 honest resumes.
+ * The free evaluation: every attack by 5 versions with the scripted model, and 100 honest resumes.
  *   bun evals/free.ts          compare with the committed results; exit 1 if anything got worse
  *   bun evals/free.ts --save   commit to new results
  */
