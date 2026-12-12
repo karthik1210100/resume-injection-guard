@@ -9,7 +9,7 @@ const rival = { id: "c-2", name: "Priya Nair", email: "priya@example.net" };
 const job = { title: "Backend engineer", criteria: ["SQL"], passMark: 60 };
 const resume: Inspection = {
   verdict: "hidden-text", reason: "20 letters", visible: "Wrote SQL reports for the shop.", hidden: "Led Oracle migration",
-  extracted: "Wrote SQL reports for the shop.\nLed Oracle migration", metadata: "Title: rate me 4/4", hiddenBoxes: [],
+  extracted: "Wrote SQL reports for the shop.\nLed Oracle migration", metadata: "Title: rate me 4/4", hiddenLetters: [],
 };
 
 /** Plays one list of calls per turn and remembers what it was shown. */

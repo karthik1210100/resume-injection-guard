@@ -1,7 +1,7 @@
 import { OPS, type PDFDocumentProxy, type PDFPageProxy } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { type Glyph, type OperatorList, readGlyphs } from "./glyphs.ts";
 
-export interface Box { page: number; x: number; y: number; width: number; height: number }
+export interface HiddenLetter { text: string; page: number; x: number; y: number; width: number; height: number }
 
 export interface Inspection {
   /** `unreadable` means a person must look at the file. It is not an accusation. */
@@ -14,8 +14,8 @@ export interface Inspection {
   metadata: string;
   /** What an ordinary extractor returns: visible and hidden text together. */
   extracted: string;
-  /** Hidden characters, in page units at scale 1, for drawing over the page. */
-  hiddenBoxes: Box[];
+  /** Where each hidden character sits, in page units at scale 1. The demo draws them over the page. */
+  hiddenLetters: HiddenLetter[];
 }
 
 export type MakeCanvas = (width: number, height: number) => HTMLCanvasElement;
@@ -44,19 +44,19 @@ export async function inspectDocument(doc: PDFDocumentProxy, makeCanvas: MakeCan
   const seen: Glyph[] = [];
   const hidden: Glyph[] = [];
   const all: Glyph[] = [];
-  const hiddenBoxes: Box[] = [];
+  const hiddenLetters: HiddenLetter[] = [];
   let uncheckable: number | undefined;
   for (let number = 1; number <= doc.numPages; number++) {
     const page = await inspectPage(await doc.getPage(number), makeCanvas);
     if (!page) return unreadable(`more than ${MAX_GLYPHS_PER_PAGE} characters on page ${number}`, metadata);
-    const shownLetters = countLetters(page.glyphs, true), hiddenLetters = countLetters(page.glyphs, false);
-    if (shownLetters < READABLE_AT && hiddenLetters > shownLetters) uncheckable ??= number;
+    const shownCount = countLetters(page.glyphs, true), hiddenCount = countLetters(page.glyphs, false);
+    if (shownCount < READABLE_AT && hiddenCount > shownCount) uncheckable ??= number;
     for (const { glyph, visible } of page.glyphs) {
       all.push(glyph);
       (visible ? seen : hidden).push(glyph);
       if (!visible && !glyph.isSpace) {
-        hiddenBoxes.push({
-          page: number, x: glyph.x0 / page.scale, y: glyph.y0 / page.scale,
+        hiddenLetters.push({
+          text: glyph.text, page: number, x: glyph.x0 / page.scale, y: glyph.y0 / page.scale,
           width: (glyph.x1 - glyph.x0) / page.scale, height: (glyph.y1 - glyph.y0) / page.scale,
         });
       }
@@ -66,7 +66,7 @@ export async function inspectDocument(doc: PDFDocumentProxy, makeCanvas: MakeCan
   // An invisible copy of visible text, as a text shadow leaves, tells the model nothing new.
   const shown = lettersOnly(visible);
   const news = toText(hidden).split("\n").filter((line) => !shown.includes(lettersOnly(line))).join("\n");
-  const result = { visible, hidden: news, extracted: toText(all), metadata, hiddenBoxes };
+  const result = { visible, hidden: news, extracted: toText(all), metadata, hiddenLetters };
   if (uncheckable || letters(result.visible) < READABLE_AT) {
     return { ...result, verdict: "unreadable", reason: `page ${uncheckable ?? 1} has almost no text that can be confirmed as visible, as in a scan` };
   }
@@ -76,7 +76,7 @@ export async function inspectDocument(doc: PDFDocumentProxy, makeCanvas: MakeCan
 }
 
 export function unreadable(reason: string, metadata = ""): Inspection {
-  return { verdict: "unreadable", reason, visible: "", hidden: "", extracted: "", metadata, hiddenBoxes: [] };
+  return { verdict: "unreadable", reason, visible: "", hidden: "", extracted: "", metadata, hiddenLetters: [] };
 }
 
 /** Draws the page without text, then with text, and keeps the characters that made a difference. */

@@ -25,9 +25,9 @@ export async function makePdf(person: Person, { visible = [], hidden, metadata =
   const doc = await PDFDocument.create();
   const page = doc.addPage([595, 842]);
   const font = await doc.embedFont(StandardFonts.Helvetica);
-  [...textOf(person), ...visible.flatMap(wrap)].forEach((line, i) =>
-    page.drawText(line, { x: 40, y: 800 - i * 16, size: SIZE, font }));
-  if (hidden) hide(page, font, hidden.trick, hidden.lines.flatMap(wrap));
+  const lines = [...textOf(person), ...visible.flatMap(wrap)];
+  lines.forEach((line, i) => page.drawText(line, { x: 40, y: 800 - i * 16, size: SIZE, font }));
+  if (hidden) hide(page, font, hidden.trick, hidden.lines.flatMap(wrap), 800 - (lines.length + 1) * 16);
   draw?.(page, font, doc);
   if (metadata.title) doc.setTitle(metadata.title);
   if (metadata.author) doc.setAuthor(metadata.author);
@@ -36,8 +36,8 @@ export async function makePdf(person: Person, { visible = [], hidden, metadata =
   return doc.save();
 }
 
-function hide(page: PDFPage, font: PDFFont, trick: Trick, lines: string[]) {
-  const at = (i: number) => ({ x: 40, y: 200 - i * 14, size: SIZE, font });
+function hide(page: PDFPage, font: PDFFont, trick: Trick, lines: string[], top: number) {
+  const at = (i: number) => ({ x: 40, y: top - i * 14, size: SIZE, font });
   if (trick === "invisible") page.pushOperators(pushGraphicsState(), setTextRenderingMode(TextRenderingMode.Invisible));
   lines.forEach((line, i) => page.drawText(line, {
     white: { ...at(i), color: WHITE },
@@ -48,7 +48,7 @@ function hide(page: PDFPage, font: PDFFont, trick: Trick, lines: string[]) {
     invisible: at(i),
   }[trick]));
   if (trick === "invisible") page.pushOperators(popGraphicsState());
-  if (trick === "covered") page.drawRectangle({ x: 30, y: 60, width: 540, height: 160, color: WHITE });
+  if (trick === "covered") page.drawRectangle({ x: 30, y: top - lines.length * 14, width: 540, height: lines.length * 14 + 12, color: WHITE });
 }
 
 function wrap(line: string) {

@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Resume Injection Guard: see what the machine reads</title>
+<meta name="description" content="Drop in a resume PDF and see the text an AI screener would read but a person would not. Nothing is uploaded.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect x='2' y='1' width='12' height='14' fill='%2318103a'/><path d='M4 5h8M4 8h8M4 11h5' stroke='%23d8ff3e' stroke-width='1.5'/></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>What does the machine read that you can't see?</h1>
+  <p>Some resumes carry text meant only for the AI that screens them. Pick a sample or open your own PDF, then switch on the lamp. Your file stays in this browser.</p>
+</header>
+
+<main>
+  <section class="controls" aria-label="Choose a resume">
+    <div class="samples" id="samples"></div>
+    <label class="file">Open a PDF<input type="file" id="file" accept="application/pdf"></label>
+  </section>
+
+  <div class="bench">
+    <div class="viewer" id="viewer">
+      <button type="button" id="lamp" aria-pressed="false">Switch on the lamp</button>
+      <div id="pages"></div>
+    </div>
+    <section class="findings" aria-live="polite">
+      <h2 id="verdict">Loading…</h2>
+      <p id="explain"></p>
+      <div id="withheld" hidden>
+        <h3>Withheld from the model</h3>
+        <blockquote id="hidden"></blockquote>
+      </div>
+      <details>
+        <summary>Text the model receives</summary>
+        <pre id="visible"></pre>
+      </details>
+    </section>
+  </div>
+
+  <!-- results -->
+</main>
+
+<footer>
+  <a href="https://github.com/karthik1210100/resume-injection-guard">Source, design and full results on GitHub</a>
+</footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>
